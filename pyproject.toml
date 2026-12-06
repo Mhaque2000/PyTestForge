@@ -1,0 +1,22 @@
+[project]
+name = "fastapi-sqlite-integration-testing"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Mhaque2000", email = "mahamoodulhaque@gmail.com" }
+]
+requires-python = ">=3.14"
+dependencies = [
+    "fastapi>=0.165.2",
+    "httpx>=0.29.0",
+    "pytest>=9.2.0",
+    "pytest-repeat>=0.9.4",
+]
+
+[project.scripts]
+fastapi-sqlite-integration-testing = "fastapi_sqlite_integration_testing:main"
+
+[build-system]
+requires = ["uv_build>=0.12.23,<0.13.0"]
+build-backend = "uv_build"
