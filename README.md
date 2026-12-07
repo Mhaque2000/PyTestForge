@@ -1,8 +1,8 @@
 # Python API Automation & Reliability Testing Framework
 
-A hands-on Python project for learning and implementing API automation, backend testing, database validation, and test reliability using **FastAPI, pytest, HTTPX, SQLite, and uv**.
+A hands-on Python project focused on API automation, backend testing, database validation, and test reliability using **FastAPI, pytest, HTTPX, SQLite, Pydantic, and uv**.
 
-The goal is to build a maintainable API testing framework and progressively expand it into an AI Reliability Testing Platform.
+The project is being developed incrementally to build practical SDET skills and eventually evolve into an **AI Agent Reliability Testing Platform**.
 
 ## Tech Stack
 
@@ -13,9 +13,9 @@ The goal is to build a maintainable API testing framework and progressively expa
 | FastAPI | Backend API development |
 | pytest | Test automation framework |
 | HTTPX | HTTP requests and API testing |
-| FastAPI TestClient | Testing FastAPI endpoints without starting a server |
+| FastAPI TestClient | Testing FastAPI endpoints without starting a separate server |
 | SQLite | Database storage and validation |
-| Pydantic | Request data validation |
+| Pydantic | Request validation and response schemas |
 
 ## Project Structure
 
@@ -43,18 +43,19 @@ api_automation/
 - Created a FastAPI application.
 - Implemented user creation using `POST /users`.
 - Implemented user retrieval using `GET /users/{user_id}`.
-- Added HTTP status code handling.
+- Added appropriate HTTP status codes.
 - Implemented HTTP 404 responses for users that do not exist.
+- Used FastAPI dependency injection with `Depends()`.
 
 ### 2. SQLite Database Integration
 
-- Created SQLite database connections.
+- Created reusable SQLite database connections.
 - Created the users table.
 - Implemented INSERT and SELECT queries.
 - Used parameterized SQL queries to avoid unsafe query construction.
 - Used `sqlite3.Row` to access database records using column names.
 - Used `lastrowid` to retrieve automatically generated user IDs.
-- Implemented database connection cleanup.
+- Implemented database connection cleanup using `try/finally`.
 
 ### 3. API Automation with pytest
 
@@ -64,6 +65,7 @@ api_automation/
 - Tested user retrieval.
 - Tested missing-user scenarios.
 - Used pytest fixtures for reusable test setup.
+- Verified API operations against actual database records.
 
 ### 4. Database Test Isolation
 
@@ -72,11 +74,50 @@ Implemented function-scoped fixtures using:
 - `tmp_path` for temporary database files.
 - `monkeypatch` to redirect the application to the test database.
 - `yield` for fixture setup and teardown.
-- `TestClient` for testing the actual FastAPI application.
+- `TestClient` as a context manager.
 
 Each test receives an independent temporary database, preventing test data from leaking between tests.
 
-### 5. Mock API Testing
+### 5. Pydantic Request Validation
+
+Implemented separate request and response models.
+
+**Request model (`UserCreate`):**
+
+- Validates incoming user data.
+- Uses strict validation to prevent unwanted type coercion.
+- Uses `EmailStr` to validate email formats.
+- Uses `Field(min_length=1)` to reject empty names.
+- Uses `extra="forbid"` to reject unexpected request fields.
+
+**Response model (`UserResponse`):**
+
+- Defines the expected API response structure.
+- Validates outgoing response data.
+- Filters out fields that are not part of the response contract.
+- Helps prevent accidental exposure of sensitive information.
+
+### 6. Negative API Testing
+
+Implemented validation tests for:
+
+- Missing email.
+- Invalid email format.
+- Invalid name data type.
+- Empty name.
+- Unexpected additional request fields.
+
+Verified that invalid requests return HTTP 422 and do not insert records into the database.
+
+### 7. API Response Schema Testing
+
+- Validated successful response status codes.
+- Checked required response fields.
+- Verified response data types.
+- Checked exact response field structure.
+- Verified that sensitive fields such as passwords are not exposed.
+
+### 8. Mock API Testing
 
 Previously explored HTTPX `MockTransport` for testing API client behaviour without depending on an external API.
 
@@ -130,7 +171,7 @@ source .venv/bin/activate
 
 ### Install dependencies
 
-If dependencies are already declared in `pyproject.toml` and locked in `uv.lock`:
+If dependencies are declared in `pyproject.toml` and locked in `uv.lock`:
 
 ```bash
 uv sync
@@ -142,8 +183,6 @@ Otherwise, add the required packages:
 uv add fastapi httpx pytest email-validator
 uv add --dev pytest-repeat
 ```
-
-Pydantic email validation is part of the current learning exercise.
 
 ## Running the Application
 
@@ -198,7 +237,7 @@ The repeat command requires the `pytest-repeat` package.
 | Method | Endpoint | Expected behaviour |
 |---|---|---|
 | POST | `/users` | Creates a user and returns HTTP 201 |
-| GET | `/users/{user_id}` | Returns user details |
+| GET | `/users/{user_id}` | Returns user details with HTTP 200 |
 | GET | `/users/{user_id}` | Returns HTTP 404 if the user doesn't exist |
 
 ## Learning Concepts Covered
@@ -216,32 +255,56 @@ The repeat command requires the `pytest-repeat` package.
 - FastAPI endpoint development.
 - TestClient.
 - Database isolation and flaky test prevention.
+- Pydantic request and response models.
+- HTTP 422 validation testing.
+- FastAPI dependency injection.
+- Database connection lifecycle management.
+- API response schema testing.
 
 ## Upcoming Improvements
 
-- Pydantic request validation.
-- Negative API testing and HTTP 422 validation.
-- Better database fixture architecture.
+### API Testing and Framework Improvements
+
 - API authentication and authorization testing.
 - Advanced pytest fixtures and parametrization.
-- API schema and contract testing.
-- Docker and CI/CD integration.
-- AI agent reliability and LLM evaluation testing.
+- API contract and schema testing.
+- Improved test reporting and logging.
+- More robust database fixture architecture.
+- Test coverage and reliability improvements.
+
+### Engineering and CI/CD
+
+- Git and GitHub workflow improvements.
+- Docker integration.
+- CI/CD pipeline integration.
+- Automated test execution in CI.
+- Environment and configuration management.
+
+### AI Reliability Engineering
+
+Progressively evolve the project into an **AI Agent Reliability Testing Platform** that can evaluate AI-powered applications for:
+
+- Response correctness and consistency.
+- API reliability and failure handling.
+- Retry behaviour and timeout handling.
+- Data consistency.
+- LLM evaluation quality.
+- Hallucination detection.
+- Prompt and response validation.
+- Agent execution reliability.
+- Tool-calling accuracy.
+- Agent security and failure recovery.
 
 ## Project Goal
 
-The long-term objective is to develop an **AI Agent Reliability Testing Platform** that can evaluate AI-powered applications for:
+The long-term objective is to develop a practical **AI Agent Reliability Testing Platform**.
 
-- Response correctness.
-- API reliability.
-- Failure handling.
-- Retry behaviour.
-- Data consistency.
-- LLM evaluation quality.
-- Agent execution reliability.
+The project will combine traditional API automation, backend validation, database testing, and AI evaluation techniques.
 
-This project is being developed incrementally, with a focus on understanding the implementation, writing meaningful tests, and building practical SDET skills.
+Development will focus on understanding the implementation, writing meaningful tests, improving reliability, and building practical skills relevant to Python SDET and AI Reliability Engineering roles.
 
 ---
 
-**Status:** Learning and development in progress.
+**Status:** Active learning and development in progress.
+
+**Current milestone:** FastAPI application, SQLite integration, pytest database isolation, Pydantic validation, and API response testing.

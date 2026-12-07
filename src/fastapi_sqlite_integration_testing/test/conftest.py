@@ -2,35 +2,36 @@ import pytest
 from fastapi.testclient import TestClient
 from ..app import main
 
-# Test A
-# Connection A → test.db
-# Inserts Amit
-# Connection A closes
-# Connection B → same test.db
-# Test B
-# Pytest creates a different temporary directory and test.db.
-# Starts empty.
-# Can still read Amit
-# The database file remains available even after one connection closes. Other connections can open the same file.
-# Pytest manages the temporary directory and cleans it up after the test's lifetime.
+
 @pytest.fixture
-# Pytest provides a unique temporary directory for each test
-	# Temporarily changes an attribute or setting during a test
 def client(tmp_path, monkeypatch):
-    # create a separate database file for this test
+    # tmp_path provides a unique temporary directory
+    # for each test function.
+
     test_db_path = tmp_path / "test.db"
-    # point the application to the temporary database
+
+    # Temporarily replace the application's DB_PATH
+    # with this test's isolated database file.
     monkeypatch.setattr(
         main,
         "DB_PATH",
         str(test_db_path)
     )
+
+    # Create the users table in the temporary database.
     main.create_table()
-    # Sends requests to your FastAPI application
-    # Here, exiting the with block closes the TestClient, even if the test fails.
+
+    # TestClient sends requests directly to the FastAPI
+    # application without starting a separate server.
+    #
+    # The context manager ensures the TestClient is closed
+    # after the test finishes, including when it fails.
     with TestClient(main.app) as test_client:
-        # Provides the fixture to the test
+
+        # Provide the client to the test.
         yield test_client
-    # TestClient closes automatically after yield
-    # pytest restores monkeypatch automatically
-    # pytest cleans up tmp_path automatically
+
+    # After yield:
+    # 1. TestClient context manager closes the client.
+    # 2. pytest restores the original DB_PATH via monkeypatch.
+    # 3. pytest cleans up the temporary directory via tmp_path.
