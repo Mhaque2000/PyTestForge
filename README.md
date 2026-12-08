@@ -1,8 +1,9 @@
+
 # Python API Automation & Reliability Testing Framework
 
 A hands-on Python project focused on API automation, backend testing, database validation, and test reliability using **FastAPI, pytest, HTTPX, SQLite, Pydantic, and uv**.
 
-The project is being developed incrementally to build practical SDET skills and eventually evolve into an **AI Agent Reliability Testing Platform**.
+This project is being developed incrementally to build practical Software Development Engineer in Test (SDET) skills and eventually evolve into an **AI Agent Reliability Testing Platform**.
 
 ## Tech Stack
 
@@ -12,7 +13,7 @@ The project is being developed incrementally to build practical SDET skills and 
 | uv | Python package and environment management |
 | FastAPI | Backend API development |
 | pytest | Test automation framework |
-| HTTPX | HTTP requests and API testing |
+| HTTPX | HTTP client and request handling |
 | FastAPI TestClient | Testing FastAPI endpoints without starting a separate server |
 | SQLite | Database storage and validation |
 | Pydantic | Request validation and response schemas |
@@ -20,16 +21,24 @@ The project is being developed incrementally to build practical SDET skills and 
 ## Project Structure
 
 ```text
-api_automation/
+fastapi-sqlite-integration-testing/
 │
-├── app/
-│   ├── __init__.py
-│   └── main.py
-│
-├── tests/
-│   ├── __init__.py
-│   ├── conftest.py
-│   └── test_users.py
+├── src/
+│   └── fastapi_sqlite_integration_testing/
+│       ├── __init__.py
+│       │
+│       ├── app/
+│       │   ├── __init__.py
+│       │   └── main.py
+│       │
+│       ├── test/
+│       │   ├── __init__.py
+│       │   ├── conftest.py
+│       │   ├── test_users.py
+│       │   │
+│       │   └── test_data/
+│       │       ├── __init__.py
+│       │       └── user_payloads.py
 │
 ├── pyproject.toml
 ├── uv.lock
@@ -45,17 +54,20 @@ api_automation/
 - Implemented user retrieval using `GET /users/{user_id}`.
 - Added appropriate HTTP status codes.
 - Implemented HTTP 404 responses for users that do not exist.
+- Implemented HTTP 409 responses for duplicate email addresses.
 - Used FastAPI dependency injection with `Depends()`.
 
 ### 2. SQLite Database Integration
 
 - Created reusable SQLite database connections.
-- Created the users table.
+- Created the users table with appropriate constraints.
 - Implemented INSERT and SELECT queries.
-- Used parameterized SQL queries to avoid unsafe query construction.
+- Used parameterized SQL queries to prevent unsafe query construction.
 - Used `sqlite3.Row` to access database records using column names.
 - Used `lastrowid` to retrieve automatically generated user IDs.
 - Implemented database connection cleanup using `try/finally`.
+- Added a UNIQUE constraint to prevent duplicate email addresses.
+- Implemented transaction rollback when database integrity errors occur.
 
 ### 3. API Automation with pytest
 
@@ -65,18 +77,22 @@ api_automation/
 - Tested user retrieval.
 - Tested missing-user scenarios.
 - Used pytest fixtures for reusable test setup.
-- Verified API operations against actual database records.
+- Verified API operations against actual SQLite database records.
+- Used `pytest.raises()` to verify expected database exceptions.
 
 ### 4. Database Test Isolation
 
 Implemented function-scoped fixtures using:
 
-- `tmp_path` for temporary database files.
-- `monkeypatch` to redirect the application to the test database.
+- `tmp_path` to create unique temporary database directories.
+- `monkeypatch` to redirect the application to a temporary test database.
 - `yield` for fixture setup and teardown.
 - `TestClient` as a context manager.
+- FastAPI `dependency_overrides` to inject test database connections.
 
-Each test receives an independent temporary database, preventing test data from leaking between tests.
+Each test receives an independent temporary database.
+
+This prevents shared database state, test data leakage, and unexpected dependencies between test cases.
 
 ### 5. Pydantic Request Validation
 
@@ -87,14 +103,15 @@ Implemented separate request and response models.
 - Validates incoming user data.
 - Uses strict validation to prevent unwanted type coercion.
 - Uses `EmailStr` to validate email formats.
-- Uses `Field(min_length=1)` to reject empty names.
+- Uses `Field(min_length=1, max_length=100)` to enforce name length.
 - Uses `extra="forbid"` to reject unexpected request fields.
+- Uses a custom `field_validator` to trim whitespace and reject whitespace-only names.
 
 **Response model (`UserResponse`):**
 
 - Defines the expected API response structure.
 - Validates outgoing response data.
-- Filters out fields that are not part of the response contract.
+- Restricts the response to declared fields.
 - Helps prevent accidental exposure of sensitive information.
 
 ### 6. Negative API Testing
@@ -105,6 +122,7 @@ Implemented validation tests for:
 - Invalid email format.
 - Invalid name data type.
 - Empty name.
+- Whitespace-only name.
 - Unexpected additional request fields.
 
 Verified that invalid requests return HTTP 422 and do not insert records into the database.
@@ -114,20 +132,61 @@ Verified that invalid requests return HTTP 422 and do not insert records into th
 - Validated successful response status codes.
 - Checked required response fields.
 - Verified response data types.
-- Checked exact response field structure.
+- Checked the exact response field structure.
+- Validated JSON content type.
 - Verified that sensitive fields such as passwords are not exposed.
 
-### 8. Mock API Testing
+### 8. Parametrized API Validation Testing
+
+Used `pytest.mark.parametrize` to execute multiple validation scenarios through a reusable test function.
+
+Externalized test payloads into:
+
+`test_data/user_payloads.py`
+
+Implemented readable test IDs using the `ids` argument.
+
+Validated:
+
+- Expected HTTP status codes.
+- Expected validation fields using the `loc` attribute.
+- Expected validation categories using the `type` attribute.
+- JSON response structure.
+- Database state after invalid requests.
+
+This improves test maintainability and makes failures easier to identify.
+
+### 9. Duplicate Email and Database Constraint Testing
+
+Implemented database-level and API-level duplicate email tests.
+
+**Database-level testing:**
+
+- Verified that SQLite rejects duplicate email addresses.
+- Used `pytest.raises(sqlite3.IntegrityError)`.
+- Verified that failed insertions do not create additional records.
+
+**API-level testing:**
+
+- Verified successful creation of the first user.
+- Attempted to create another user with the same email.
+- Verified HTTP 409 Conflict.
+- Validated the error response.
+- Verified that only one database record exists.
+
+### 10. Mock API Testing
 
 Previously explored HTTPX `MockTransport` for testing API client behaviour without depending on an external API.
 
-Implemented mock scenarios for:
+Explored mock scenarios for:
 
 - Successful GET requests.
 - HTTP 404 responses.
 - Successful POST requests.
 - Successful DELETE requests.
 - Parameterized API tests.
+
+This is a separate learning exercise and is not currently part of the FastAPI TestClient integration suite.
 
 ## Setup Instructions
 
@@ -146,7 +205,7 @@ pip install uv
 
 ```bash
 git clone <your-repository-url>
-cd api_automation
+cd fastapi-sqlite-integration-testing
 ```
 
 ### Create a virtual environment
@@ -171,13 +230,13 @@ source .venv/bin/activate
 
 ### Install dependencies
 
-If dependencies are declared in `pyproject.toml` and locked in `uv.lock`:
+Install dependencies declared in `pyproject.toml` and synchronized with `uv.lock`:
 
 ```bash
 uv sync
 ```
 
-Otherwise, add the required packages:
+If dependencies are not already declared, add the required packages:
 
 ```bash
 uv add fastapi httpx pytest email-validator
@@ -189,7 +248,7 @@ uv add --dev pytest-repeat
 Start the FastAPI application using Uvicorn:
 
 ```bash
-uv run uvicorn app.main:app --reload
+uv run uvicorn fastapi_sqlite_integration_testing.app.main:app --reload
 ```
 
 Application URL:
@@ -215,7 +274,7 @@ uv run pytest -v
 Run a particular test file:
 
 ```bash
-uv run pytest tests/test_users.py -v
+uv run pytest src/fastapi_sqlite_integration_testing/test/test_users.py -v
 ```
 
 Run tests with detailed output:
@@ -237,39 +296,69 @@ The repeat command requires the `pytest-repeat` package.
 | Method | Endpoint | Expected behaviour |
 |---|---|---|
 | POST | `/users` | Creates a user and returns HTTP 201 |
+| POST | `/users` | Returns HTTP 409 if the email already exists |
+| POST | `/users` | Returns HTTP 422 if request validation fails |
 | GET | `/users/{user_id}` | Returns user details with HTTP 200 |
-| GET | `/users/{user_id}` | Returns HTTP 404 if the user doesn't exist |
+| GET | `/users/{user_id}` | Returns HTTP 404 if the user does not exist |
 
 ## Learning Concepts Covered
 
-- Python decorators and retry logic.
+### Python
+
+- Decorators and retry logic.
 - Object-oriented programming and inheritance.
+- Exception handling.
+- Function arguments and keyword arguments.
+
+### API Automation
+
+- HTTP methods and status codes.
 - HTTPX Client and connection management.
-- HTTP status codes and exception handling.
-- pytest fixtures and fixture scopes.
-- pytest parametrization.
+- API response validation.
+- Request and response schemas.
+- Negative API testing.
+- Parametrized API testing.
 - Mock API testing.
+
+### pytest
+
+- Fixtures and fixture scopes.
+- Fixture setup and teardown using `yield`.
+- `conftest.py`.
+- Parametrization and readable test IDs.
+- Exception testing using `pytest.raises()`.
+- Test isolation and repeat execution.
+
+### SQL and Database Testing
+
 - SQL fundamentals and JOINs.
 - SQLite integration.
+- Parameterized SQL queries.
 - Database helper classes.
+- Database constraints and transaction rollback.
+- Database state validation.
+
+### FastAPI and Backend Testing
+
 - FastAPI endpoint development.
 - TestClient.
-- Database isolation and flaky test prevention.
 - Pydantic request and response models.
-- HTTP 422 validation testing.
 - FastAPI dependency injection.
 - Database connection lifecycle management.
-- API response schema testing.
+- Temporary test databases.
+- Dependency overrides.
+- HTTP 409 and HTTP 422 validation testing.
 
 ## Upcoming Improvements
 
 ### API Testing and Framework Improvements
 
-- API authentication and authorization testing.
-- Advanced pytest fixtures and parametrization.
+- Authentication and authorization testing.
+- More comprehensive API boundary-value testing.
 - API contract and schema testing.
 - Improved test reporting and logging.
-- More robust database fixture architecture.
+- Better test data management.
+- Database migration strategy.
 - Test coverage and reliability improvements.
 
 ### Engineering and CI/CD
@@ -279,6 +368,7 @@ The repeat command requires the `pytest-repeat` package.
 - CI/CD pipeline integration.
 - Automated test execution in CI.
 - Environment and configuration management.
+- Logging and reporting integration.
 
 ### AI Reliability Engineering
 
@@ -307,4 +397,4 @@ Development will focus on understanding the implementation, writing meaningful t
 
 **Status:** Active learning and development in progress.
 
-**Current milestone:** FastAPI application, SQLite integration, pytest database isolation, Pydantic validation, and API response testing.
+**Current milestone:** FastAPI application, SQLite integration, pytest database isolation, Pydantic validation, duplicate-email handling, and field-specific API validation testing.

@@ -1,86 +1,122 @@
+
 import sqlite3
 
 from fastapi import FastAPI, HTTPException, Depends
-from pydantic import BaseModel, EmailStr, ConfigDict, Field
+from pydantic import (
+    BaseModel,
+    EmailStr,
+    ConfigDict,
+    Field,
+    field_validator
+)
 
 
-# --------------------------------------------------
-# REQUEST MODEL
-# --------------------------------------------------
-# Defines the structure and validation rules for data
-# that the client is allowed to send to the API.
-#
-# Keeping request and response models separate allows
-# us to apply different validation rules and avoid
-# exposing sensitive input fields in API responses.
+# ==================================================
+# 1. REQUEST MODEL
+# ==================================================
 
 class UserCreate(BaseModel):
+    """
+    Define and validate the data accepted when creating a user.
+
+    Invalid request data is automatically rejected by FastAPI
+    with HTTP 422.
+    """
+
     model_config = ConfigDict(
         strict=True,
         extra="forbid"
     )
-    # strict=True prevents unwanted type coercion.
-    # extra="forbid" rejects fields not defined below.
 
-    name: str = Field(min_length=1)
-    # Rejects an empty string. Whitespace-only names
-    # would need additional validation.
+    # Require a non-empty name with a maximum length of 100 characters.
+    name: str = Field(
+        min_length=1,
+        max_length=100
+    )
 
+    # Validate the email address format.
     email: EmailStr
-    # Validates the email format.
+
+    @field_validator("name")
+    @classmethod
+    def validate_name(cls, value):
+        """
+        Remove leading and trailing whitespace.
+
+        Reject names containing only whitespace characters.
+        """
+        value = value.strip()
+
+        if not value:
+            raise ValueError("Name cannot contain only spaces")
+
+        return value
 
 
-# --------------------------------------------------
-# RESPONSE MODEL
-# --------------------------------------------------
-# Defines the structure of data that the API promises
-# to return to the client.
-#
-# FastAPI validates the response against this model
-# and filters out fields that are not defined here.
-# For example, a password won't be exposed.
+# ==================================================
+# 2. RESPONSE MODEL
+# ==================================================
 
 class UserResponse(BaseModel):
+    """
+    Define the structure of a successful user API response.
+
+    FastAPI validates the returned data against this model.
+    Only the declared response fields are exposed to the client.
+    """
+
     id: int
     name: str = Field(min_length=1)
     email: EmailStr
 
 
-# --------------------------------------------------
-# APPLICATION CONFIGURATION
-# --------------------------------------------------
+# ==================================================
+# 3. APPLICATION CONFIGURATION
+# ==================================================
+
+# Default production database path.
+#
+# During testing, pytest temporarily replaces DB_PATH
+# with a separate temporary database using monkeypatch.
 
 DB_PATH = "user.db"
 
 app = FastAPI()
 
 
-# --------------------------------------------------
-# DATABASE CONNECTION
-# --------------------------------------------------
+# ==================================================
+# 4. DATABASE CONNECTION
+# ==================================================
 
 def get_connection():
-    connection = sqlite3.connect(DB_PATH)
+    """
+    Create and return a SQLite database connection.
 
-    # By default, SQLite returns query results as tuples.
-    # Row factory allows access using column names:
-    # result["name"] instead of result[1].
-    #
-    # This changes the Python representation of query
-    # results, not the actual database table.
+    The connection uses the database currently configured
+    through DB_PATH.
+
+    sqlite3.Row allows database columns to be accessed
+    using their column names.
+    """
+
+    connection = sqlite3.connect(DB_PATH)
 
     connection.row_factory = sqlite3.Row
 
     return connection
 
 
-# --------------------------------------------------
-# FASTAPI DATABASE DEPENDENCY
-# --------------------------------------------------
+# ==================================================
+# 5. DATABASE DEPENDENCY
+# ==================================================
 
 def get_db():
-    # Setup: create a database connection before
-    # the endpoint starts executing.
+    """
+    Provide a database connection to FastAPI endpoints.
+
+    The connection is created before the endpoint executes
+    and automatically closed after the request finishes.
+    """
 
     connection = get_connection()
 
@@ -89,19 +125,23 @@ def get_db():
         yield connection
 
     finally:
-        # Cleanup: FastAPI resumes this dependency
-        # after the request and closes the connection.
-        #
-        # The finally block also runs if the endpoint
-        # raises an exception.
+        # Ensure the connection is closed even if
+        # the endpoint raises an exception.
         connection.close()
 
 
-# --------------------------------------------------
-# DATABASE TABLE INITIALIZATION
-# --------------------------------------------------
+# ==================================================
+# 6. DATABASE TABLE INITIALIZATION
+# ==================================================
 
 def create_table():
+    """
+    Create the users table if it does not already exist.
+
+    The email column has a UNIQUE constraint to prevent
+    duplicate email addresses.
+    """
+
     connection = get_connection()
 
     try:
@@ -109,33 +149,30 @@ def create_table():
             CREATE TABLE IF NOT EXISTS users (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 name TEXT NOT NULL,
-                email TEXT NOT NULL
+                email TEXT NOT NULL UNIQUE
             )
         """)
 
-        # Commit saves the database changes.
+        # Persist the table creation.
         connection.commit()
 
     finally:
-        # Ensure the connection is closed even if
-        # table creation or commit raises an error.
         connection.close()
 
 
-# IMPORTANT:
-# Do not automatically call create_table() when this
-# module is imported.
+# Database initialization is intentionally not performed
+# automatically when this module is imported.
 #
-# Let the application startup process or test fixtures
-# control when and where the database is initialized.
+# The application startup or test setup is responsible
+# for creating the required database tables.
 #
-# For our current tests, pytest controls the database
-# through its temporary database fixture.
+# This allows pytest to initialize an isolated test database
+# without accidentally modifying the production database.
 
 
-# --------------------------------------------------
-# CREATE USER ENDPOINT
-# --------------------------------------------------
+# ==================================================
+# 7. CREATE USER API
+# ==================================================
 
 @app.post(
     "/users",
@@ -146,32 +183,53 @@ def create_user(
     user: UserCreate,
     db=Depends(get_db)
 ):
-    # FastAPI validates the incoming JSON using UserCreate.
-    # Depends(get_db) provides a database connection.
+    """
+    Create a new user and return the persisted user details.
 
-    cursor = db.execute(
-        "INSERT INTO users (name, email) VALUES (?, ?)",
-        (user.name, user.email)
-    )
+    Returns:
+        201: User created successfully.
+        409: Email already exists.
+        422: Request validation failed.
+    """
 
-    # Save the inserted record.
-    db.commit()
+    try:
+        # Insert the validated user data into the database.
+        cursor = db.execute(
+            "INSERT INTO users (name, email) VALUES (?, ?)",
+            (user.name, user.email)
+        )
 
-    # Get the ID generated by SQLite.
-    user_id = cursor.lastrowid
+        # Commit the transaction to persist the new user.
+        db.commit()
 
-    # Fetch the newly created user.
-    result = db.execute(
-        "SELECT * FROM users WHERE id = ?",
-        (user_id,)
-    ).fetchone()
+        # Retrieve the automatically generated user ID.
+        user_id = cursor.lastrowid
 
-    return dict(result)
+        # Fetch the newly created user record.
+        result = db.execute(
+            "SELECT * FROM users WHERE id = ?",
+            (user_id,)
+        ).fetchone()
+
+        # Convert the SQLite row into a dictionary.
+        # FastAPI validates it against UserResponse.
+        return dict(result)
+
+    except sqlite3.IntegrityError as exc:
+        # Handle database constraint violations,
+        # such as attempts to register an existing email.
+        db.rollback()
+
+        # Convert the database error into an HTTP conflict response.
+        raise HTTPException(
+            status_code=409,
+            detail="Email already exists"
+        ) from exc
 
 
-# --------------------------------------------------
-# GET USER ENDPOINT
-# --------------------------------------------------
+# ==================================================
+# 8. GET USER API
+# ==================================================
 
 @app.get(
     "/users/{user_id}",
@@ -181,20 +239,27 @@ def get_user(
     user_id: int,
     db=Depends(get_db)
 ):
-    # FastAPI extracts user_id from the URL.
-    # For example: /users/101 gives user_id = 101.
+    """
+    Retrieve a user by their unique ID.
 
+    Returns:
+        200: User found successfully.
+        404: User does not exist.
+    """
+
+    # Retrieve the user matching the supplied ID.
     result = db.execute(
         "SELECT * FROM users WHERE id = ?",
         (user_id,)
     ).fetchone()
 
-    # If the database query returns None,
-    # the requested user does not exist.
+    # Return HTTP 404 when no matching user exists.
     if result is None:
         raise HTTPException(
             status_code=404,
             detail="User not found"
         )
 
+    # Convert the database row into a dictionary.
+    # FastAPI validates the response using UserResponse.
     return dict(result)
