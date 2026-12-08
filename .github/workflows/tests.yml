@@ -28,7 +28,7 @@ jobs:
         run: uv python install 3.14
 
       - name: Install dependencies
-        run: uv sync --locked --dev
+        run: uv sync --python 3.14 --locked --dev
 
       - name: Run tests
         run: uv run --locked pytest -v --html=reports/report.html --self-contained-html
@@ -42,3 +42,40 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+  deploy-report:
+    name: Publish report to GitHub Pages
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.test.result == 'success'
+
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Download pytest report
+        uses: actions/download-artifact@v4
+        with:
+          name: pytest-html-report
+          path: site
+
+      - name: Prepare website entry page
+        run: mv site/report.html site/index.html
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
