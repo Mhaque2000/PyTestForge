@@ -6,33 +6,31 @@ from ..app import main
 
 
 # ==================================================
-# CLIENT FIXTURE WITH ISOLATED TEST DATABASE
+# 1. DATABASE PATH FIXTURE
 # ==================================================
 
 @pytest.fixture
-def client(tmp_path, monkeypatch):
+def database_path(tmp_path, monkeypatch):
     """
-    Provide a FastAPI test client connected to an isolated
-    temporary SQLite database.
+    Create and initialize an isolated temporary SQLite database
+    for each test.
 
-    Each test receives its own database to prevent shared
-    state and ensure independent test execution.
+    Returns:
+        Path: Location of the temporary database file.
     """
 
     # STEP 1: Create a unique temporary database path.
     #
-    # pytest provides tmp_path automatically.
-    # Each test receives its own temporary directory.
+    # pytest creates a separate temporary directory
+    # for every test function.
 
     test_db_path = tmp_path / "test.db"
 
-    # STEP 2: Replace the application database path.
+    # STEP 2: Redirect application database operations
+    # to the temporary database.
     #
-    # Redirect database operations from the production
-    # database to this test's temporary database.
-    #
-    # monkeypatch automatically restores the original
-    # DB_PATH value when the fixture finishes.
+    # monkeypatch automatically restores DB_PATH
+    # after the test finishes.
 
     monkeypatch.setattr(
         main,
@@ -40,65 +38,83 @@ def client(tmp_path, monkeypatch):
         str(test_db_path)
     )
 
-    # STEP 3: Initialize the test database.
+    # STEP 3: Initialize the database table.
     #
-    # This must happen after replacing DB_PATH to ensure
-    # the table is created in the temporary database.
+    # This must happen after changing DB_PATH
+    # to avoid modifying the production database.
 
     main.create_table()
 
-    # STEP 4: Define a replacement database dependency.
+    # STEP 4: Provide the database file path.
+    #
+    # Dependent fixtures can now use the initialized
+    # temporary database.
+
+    yield test_db_path
+
+    # CLEANUP:
+    # monkeypatch restores DB_PATH automatically.
+    # pytest removes the temporary directory automatically.
+
+
+# ==================================================
+# 2. API CLIENT FIXTURE
+# ==================================================
+
+@pytest.fixture
+def client(database_path):
+    """
+    Create a FastAPI test client connected to the
+    isolated temporary database.
+
+    Depends on database_path, so database initialization
+    happens before API client setup.
+    """
+
+    # STEP 1: Define a replacement database dependency.
     #
     # FastAPI normally uses main.get_db.
-    # During testing, override it to provide connections
-    # to the temporary test database.
+    # During testing, override it to use the temporary database.
 
     def override_get_db():
         connection = main.get_connection()
 
         try:
-            # Provide the database connection to the API endpoint.
+            # Provide the database connection to the endpoint.
             yield connection
 
         finally:
-            # Close the connection after the request completes.
+            # Close the connection after the API request.
             connection.close()
 
-    # STEP 5: Preserve existing dependency overrides.
-    #
-    # Saving the current overrides allows us to restore
-    # the original application state after this test.
+    # STEP 2: Save the application's existing dependency overrides.
 
     previous_overrides = main.app.dependency_overrides.copy()
 
-    # Register the test database dependency override.
-    #
-    # Endpoints using Depends(main.get_db) will now receive
-    # connections created by override_get_db.
+    # STEP 3: Register the temporary database dependency.
 
     main.app.dependency_overrides[main.get_db] = override_get_db
 
     try:
-        # STEP 6: Create the FastAPI test client.
+        # STEP 4: Create the FastAPI test client.
         #
         # TestClient communicates directly with the application.
-        # A separate Uvicorn server is not required.
+        # No separate Uvicorn server is required.
 
         with TestClient(main.app) as test_client:
-
-            # Provide the client to the test function.
             yield test_client
 
     finally:
-        # STEP 7: Restore the application's previous state.
+        # STEP 5: Restore the original dependency overrides.
         #
-        # Prevent dependency overrides from leaking
-        # into other tests.
+        # This prevents test configuration from leaking
+        # into subsequent tests.
 
         main.app.dependency_overrides = previous_overrides
 
-    # Fixture cleanup:
-    # 1. TestClient context manager closes the test client.
-    # 2. Previous dependency overrides are restored.
-    # 3. monkeypatch restores the original DB_PATH.
-    # 4. pytest manages cleanup of the temporary directory.
+    # CLEANUP ORDER:
+    # 1. TestClient closes.
+    # 2. Dependency overrides are restored.
+    # 3. database_path fixture finishes.
+    # 4. monkeypatch restores the original DB_PATH.
+    # 5. pytest cleans up tmp_path.

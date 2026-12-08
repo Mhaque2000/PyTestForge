@@ -3,6 +3,9 @@ import sqlite3
 
 import pytest
 
+from fastapi.testclient import TestClient
+
+from ..app import main
 from ..app.main import get_connection
 from ..test_data.user_payloads import INVALID_USER_PAYLOADS
 
@@ -18,6 +21,7 @@ def get_user_count():
     Used to verify database state and ensure invalid requests
     do not create records.
     """
+
     connection = get_connection()
 
     try:
@@ -35,6 +39,7 @@ def get_user_count():
 # CREATE USER AND DATABASE PERSISTENCE
 # ==================================================
 
+@pytest.mark.integration
 def test_create_user_and_verify_database(client):
     payload = {
         "name": "Amit",
@@ -73,6 +78,7 @@ def test_create_user_and_verify_database(client):
 # GET USER TESTS
 # ==================================================
 
+@pytest.mark.smoke
 def test_get_user(client):
     # Create a user first to obtain a valid ID.
     payload = {
@@ -98,12 +104,31 @@ def test_get_user(client):
     assert response_data["email"] == "asif@example.com"
 
 
+@pytest.mark.regression
 def test_user_not_found(client):
-    # Verify that the API returns 404 for a nonexistent user.
+    # A valid integer ID with no matching database record.
     response = client.get("/users/404")
 
     assert response.status_code == 404
     assert response.json()["detail"] == "User not found"
+
+
+@pytest.mark.regression
+def test_get_user_with_non_integer_id(client):
+    # Send a request with a non-integer user ID.
+    response = client.get("/users/abc")
+
+    # FastAPI should reject the invalid path parameter.
+    assert response.status_code == 422
+
+    error_details = response.json()["detail"]
+
+    # Verify that the error belongs to the user_id path parameter.
+    assert any(
+        error["loc"] == ["path", "user_id"]
+        and error["type"] == "int_parsing"
+        for error in error_details
+    )
 
 
 # ==================================================
@@ -418,3 +443,72 @@ def test_invalid_user_payloads_parametrized(
 
     # Ensure invalid requests do not create database records.
     assert get_user_count() == 0
+
+
+# ==================================================
+# BOUNDARY VALUE TESTS
+# ==================================================
+
+def test_create_user_with_100_character_name(client):
+    # Exactly 100 characters should be accepted.
+    name = "A" * 100
+
+    response = client.post(
+        "/users",
+        json={
+            "name": name,
+            "email": "boundary100@example.com"
+        }
+    )
+
+    assert response.status_code == 201
+    assert response.json()["name"] == name
+    assert get_user_count() == 1
+
+
+def test_create_user_with_101_character_name(client):
+    # 101 characters should be rejected.
+    name = "A" * 101
+
+    response = client.post(
+        "/users",
+        json={
+            "name": name,
+            "email": "boundary101@example.com"
+        }
+    )
+
+    assert response.status_code == 422
+
+    error_details = response.json()["detail"]
+
+    # Verify that the name field failed its maximum-length validation.
+    assert any(
+        error["loc"] == ["body", "name"]
+        and error["type"] == "string_too_long"
+        for error in error_details
+    )
+
+    assert get_user_count() == 0
+
+@pytest.mark.parametrize(
+    "user_id, expected_status",
+    [
+        (0, 404),
+        (-1, 404),
+        (999, 404)
+    ],
+    ids=[
+        "zero-user-id",
+        "negative-user-id",
+        "non-existing-user-id"
+    ]
+)
+def test_get_user_with_non_existing_ids(
+    client,
+    user_id,
+    expected_status
+):
+    response = client.get(f"/users/{user_id}")
+    assert response.status_code==expected_status
+    assert response.json()["detail"]=="User not found"

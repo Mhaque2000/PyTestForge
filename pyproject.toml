@@ -21,3 +21,20 @@ fastapi-sqlite-integration-testing = "fastapi_sqlite_integration_testing:main"
 [build-system]
 requires = ["uv_build>=0.12.23,<0.13.0"]
 build-backend = "uv_build"
+
+
+[tool.pytest.ini_options]
+testpaths = ["src/fastapi_sqlite_integration_testing/test"]
+
+python_files = ["test_*.py"]
+
+python_functions = ["test_*"]
+
+addopts = "-ra"
+
+markers = [
+    "smoke: critical application functionality tests",
+    "regression: tests that verify existing functionality",
+    "integration: tests involving multiple application components",
+    "slow: tests that take longer to execute"
+]

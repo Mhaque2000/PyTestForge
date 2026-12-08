@@ -100,7 +100,6 @@ def get_connection():
     """
 
     connection = sqlite3.connect(DB_PATH)
-
     connection.row_factory = sqlite3.Row
 
     return connection
@@ -121,12 +120,9 @@ def get_db():
     connection = get_connection()
 
     try:
-        # Provide the connection to the endpoint.
         yield connection
 
     finally:
-        # Ensure the connection is closed even if
-        # the endpoint raises an exception.
         connection.close()
 
 
@@ -153,7 +149,6 @@ def create_table():
             )
         """)
 
-        # Persist the table creation.
         connection.commit()
 
     finally:
@@ -216,8 +211,7 @@ def create_user(
         return dict(result)
 
     except sqlite3.IntegrityError as exc:
-        # Handle database constraint violations,
-        # such as attempts to register an existing email.
+        # Handle database constraint violations.
         db.rollback()
 
         # Convert the database error into an HTTP conflict response.
@@ -242,9 +236,13 @@ def get_user(
     """
     Retrieve a user by their unique ID.
 
+    FastAPI validates user_id as an integer before
+    executing this endpoint.
+
     Returns:
         200: User found successfully.
         404: User does not exist.
+        422: user_id is not a valid integer.
     """
 
     # Retrieve the user matching the supplied ID.
