@@ -1,8 +1,10 @@
-# Python API Automation & Reliability Testing Framework
+# PyTestForge — Python API Automation & Reliability Testing Framework
 
 A hands-on Python project focused on API automation, backend testing, database validation, and test reliability using **FastAPI, pytest, HTTPX, SQLite, Pydantic, and uv**.
 
 This project is being developed incrementally to build practical Software Development Engineer in Test (SDET) skills and eventually evolve into an **AI Agent Reliability Testing Platform**.
+
+The project emphasizes practical test engineering: writing meaningful automated tests, validating backend behaviour, maintaining test isolation, and integrating automated test execution into a CI/CD pipeline.
 
 ## Tech Stack
 
@@ -16,11 +18,19 @@ This project is being developed incrementally to build practical Software Develo
 | FastAPI TestClient | Testing FastAPI endpoints without starting a separate server |
 | SQLite | Database storage and validation |
 | Pydantic | Request validation and response schemas |
+| pytest-html | HTML test execution reports |
+| Git and GitHub | Version control and collaboration |
+| GitHub Actions | Continuous integration and automated test execution |
+| GitHub Pages | Hosting HTML test reports |
 
 ## Project Structure
 
 ```text
 fastapi-sqlite-integration-testing/
+│
+├── .github/
+│   └── workflows/
+│       └── tests.yml
 │
 ├── src/
 │   └── fastapi_sqlite_integration_testing/
@@ -209,22 +219,123 @@ Used pytest selection options:
 Verified marker-based execution:
 
 ```bash
-pytest -v -m smoke
-pytest -v -m "smoke or regression"
-pytest -v -m integration
+uv run pytest -v -m smoke
+uv run pytest -v -m "smoke or regression"
+uv run pytest -v -m integration
 ```
 
 Also verified complete test execution using:
 
 ```bash
-pytest -v
+uv run pytest -v
 ```
+
+### 12. HTML Test Reporting
+
+Integrated `pytest-html` to generate standalone HTML test execution reports.
+
+Implemented report generation using:
+
+```bash
+uv run pytest -v --html=reports/report.html --self-contained-html
+```
+
+The report provides:
+
+- Passed, failed, and skipped test results.
+- Test execution details.
+- Failure information and assertion details.
+- A shareable record of test execution.
+
+Verified both successful and failed test reporting using a temporary demonstration failure test, which was subsequently removed.
+
+### 13. Git and GitHub Workflow
+
+Used Git and GitHub to manage project development.
+
+Practised:
+
+- Checking repository status.
+- Reviewing commit history.
+- Configuring remote repositories.
+- Creating feature branches.
+- Committing changes with descriptive messages.
+- Pushing feature branches to GitHub.
+- Creating pull requests.
+- Reviewing automated checks before merging.
+
+The CI/CD implementation was developed on a separate feature branch:
+
+`feature/add-github-actions`
+
+### 14. GitHub Actions Continuous Integration
+
+Configured a GitHub Actions workflow in:
+
+`.github/workflows/tests.yml`
+
+The workflow is designed to run automated tests on:
+
+- Pushes to `main`.
+- Pushes to feature branches matching `feature/**`.
+- Pull requests targeting `main`.
+
+The CI pipeline performs the following steps:
+
+1. Checks out the repository.
+2. Installs uv.
+3. Sets up Python 3.14.
+4. Installs dependencies using the committed lockfile.
+5. Executes the pytest suite.
+6. Generates an HTML test report.
+7. Uploads the HTML report as a GitHub Actions artifact.
+
+Dependency installation uses:
+
+```bash
+uv sync --locked --dev
+```
+
+Test execution uses:
+
+```bash
+uv run --locked pytest -v --html=reports/report.html --self-contained-html
+```
+
+The HTML report is uploaded using `actions/upload-artifact@v4` with a 14-day retention period.
+
+The upload step uses `if: always()` so that GitHub Actions attempts to preserve the report even if the test step fails.
+
+### 15. GitHub Pages Test Report Deployment
+
+Configured a second GitHub Actions job to publish the HTML test report using GitHub Pages.
+
+The deployment job:
+
+- Runs after the test job succeeds.
+- Publishes only after a push to `main`.
+- Downloads the HTML report artifact.
+- Renames `report.html` to `index.html`.
+- Uploads the website artifact.
+- Deploys the report using GitHub Pages.
+
+The deployment uses:
+
+- `actions/configure-pages`
+- `actions/upload-pages-artifact`
+- `actions/deploy-pages`
+
+This provides a browser-accessible test report instead of requiring team members to download the HTML artifact manually.
+
+**Deployment condition:** A successful test run following a push to `main`.
+
+The Pages deployment is configured; the live report URL should be added here after the first successful deployment.
 
 ## Setup Instructions
 
 ### Prerequisites
 
-- Python installed.
+- Python 3.14 or a compatible project-supported Python version.
 - uv installed.
 
 Install uv if required:
@@ -236,8 +347,8 @@ pip install uv
 ### Clone the repository
 
 ```bash
-git clone <your-repository-url>
-cd fastapi-sqlite-integration-testing
+git clone https://github.com/Mhaque2000/PyTestForge.git
+cd PyTestForge
 ```
 
 ### Create a virtual environment
@@ -268,11 +379,17 @@ Install dependencies declared in `pyproject.toml` and synchronized with `uv.lock
 uv sync
 ```
 
+For a locked installation that does not modify the lockfile:
+
+```bash
+uv sync --locked --dev
+```
+
 If dependencies are not already declared, add the required packages:
 
 ```bash
 uv add fastapi httpx pytest email-validator
-uv add --dev pytest-repeat
+uv add --dev pytest-repeat pytest-html
 ```
 
 ## Running the Application
@@ -322,6 +439,18 @@ uv run pytest --count=5 -v
 ```
 
 The repeat command requires the `pytest-repeat` package.
+
+### Generate an HTML Report
+
+```bash
+uv run pytest -v --html=reports/report.html --self-contained-html
+```
+
+The report is generated at:
+
+```text
+reports/report.html
+```
 
 ### Running Tests by Marker
 
@@ -394,6 +523,7 @@ uv run pytest -v -k "test_create_user"
 - Test isolation and repeat execution.
 - Custom markers.
 - Test selection using `-m` and `-k`.
+- HTML test reporting.
 
 ### SQL and Database Testing
 
@@ -415,6 +545,17 @@ uv run pytest -v -k "test_create_user"
 - Dependency overrides.
 - HTTP 409 and HTTP 422 validation testing.
 
+### Git and CI/CD
+
+- Git repository management.
+- Feature branches and commits.
+- Pull requests and merge workflow.
+- GitHub Actions.
+- Automated test execution.
+- Locked dependency installation with uv.
+- HTML report artifacts.
+- GitHub Pages deployment configuration.
+
 ## Upcoming Improvements
 
 ### API Testing and Framework Improvements
@@ -422,7 +563,6 @@ uv run pytest -v -k "test_create_user"
 - Authentication and authorization testing.
 - More comprehensive API boundary-value testing.
 - API contract and schema testing.
-- HTML test reporting.
 - Improved test logging.
 - Better test data management.
 - Database migration strategy.
@@ -430,12 +570,11 @@ uv run pytest -v -k "test_create_user"
 
 ### Engineering and CI/CD
 
-- Git and GitHub workflow improvements.
 - Docker integration.
-- CI/CD pipeline integration.
-- Automated test execution in CI.
+- CI/CD pipeline improvements.
 - Environment and configuration management.
-- Logging and reporting integration.
+- Improved reporting and test execution evidence.
+- Branch protection and quality gates.
 
 ### AI Reliability Engineering
 
@@ -456,7 +595,7 @@ Progressively evolve the project into an **AI Agent Reliability Testing Platform
 
 The long-term objective is to develop a practical **AI Agent Reliability Testing Platform**.
 
-The project will combine traditional API automation, backend validation, database testing, and AI evaluation techniques.
+The project will combine traditional API automation, backend validation, database testing, CI/CD engineering, and AI evaluation techniques.
 
 Development will focus on understanding the implementation, writing meaningful tests, improving reliability, and building practical skills relevant to Python SDET and AI Reliability Engineering roles.
 
@@ -464,6 +603,8 @@ Development will focus on understanding the implementation, writing meaningful t
 
 **Status:** Active learning and development in progress.
 
-**Current milestone:** FastAPI application, SQLite integration, pytest database isolation, Pydantic validation, duplicate-email handling, parametrized validation testing, and pytest marker-based test selection.
+**Current milestone:** FastAPI application, SQLite integration, pytest database isolation, Pydantic validation, duplicate-email handling, parametrized validation testing, pytest marker-based test selection, HTML reporting, and GitHub Actions CI configuration.
 
-**Latest test result:** 28 passed, 1 warning.
+**Latest verified local test result:** 28 passed, 1 warning.
+
+**CI status:** Both test checks passed on the GitHub pull request. GitHub Pages deployment is configured to run after a successful push to `main`.
