@@ -6,6 +6,28 @@ This project is being developed incrementally to build practical Software Develo
 
 The project emphasizes practical test engineering: writing meaningful automated tests, validating backend behaviour, maintaining test isolation, and integrating automated test execution into a CI/CD pipeline.
 
+---
+
+## Live Test Report
+
+The project is configured to publish its latest successful test report through **GitHub Pages**.
+
+**Report URL:**  
+[PyTestForge — Live HTML Test Report](https://mhaque2000.github.io/PyTestForge/)
+
+Reports are generated automatically through GitHub Actions and deployed after successful test runs triggered by pushes to the `main` branch.
+
+The standalone HTML report provides:
+- Individual test results and execution durations.
+- Passed, failed, and skipped test information.
+- Test execution details and failure information.
+
+GitHub Actions also uploads the HTML report as a workflow artifact, with a retention period of 14 days.
+
+> **Deployment status:** GitHub Pages deployment is configured. The live report becomes available after the first successful deployment to `main`.
+
+---
+
 ## Tech Stack
 
 | Technology | Purpose |
@@ -15,18 +37,21 @@ The project emphasizes practical test engineering: writing meaningful automated 
 | FastAPI | Backend API development |
 | pytest | Test automation framework |
 | HTTPX | HTTP client and request handling |
-| FastAPI TestClient | Testing FastAPI endpoints without starting a separate server |
+| FastAPI TestClient | Testing FastAPI endpoints |
 | SQLite | Database storage and validation |
 | Pydantic | Request validation and response schemas |
 | pytest-html | HTML test execution reports |
+| pytest-repeat | Repeated test execution |
 | Git and GitHub | Version control and collaboration |
 | GitHub Actions | Continuous integration and automated test execution |
 | GitHub Pages | Hosting HTML test reports |
 
+---
+
 ## Project Structure
 
 ```text
-fastapi-sqlite-integration-testing/
+PyTestForge/
 │
 ├── .github/
 │   └── workflows/
@@ -54,6 +79,8 @@ fastapi-sqlite-integration-testing/
 ├── uv.lock
 └── README.md
 ```
+
+---
 
 ## Features Implemented
 
@@ -122,7 +149,7 @@ Implemented separate request and response models.
 - Defines the expected API response structure.
 - Validates outgoing response data.
 - Restricts the response to declared fields.
-- Helps prevent accidental exposure of sensitive information.
+- Helps prevent accidental exposure of undeclared response fields.
 
 ### 6. Negative API Testing
 
@@ -186,7 +213,7 @@ Implemented database-level and API-level duplicate email tests.
 
 ### 10. Mock API Testing
 
-Previously explored HTTPX `MockTransport` for testing API client behaviour without depending on an external API.
+Explored HTTPX `MockTransport` for testing API client behaviour without depending on an external API.
 
 Explored mock scenarios for:
 
@@ -196,7 +223,7 @@ Explored mock scenarios for:
 - Successful DELETE requests.
 - Parameterized API tests.
 
-This is a separate learning exercise and is not currently part of the FastAPI TestClient integration suite.
+This was a separate learning exercise and is not currently part of the FastAPI TestClient integration suite.
 
 ### 11. Pytest Markers and Test Selection
 
@@ -293,7 +320,7 @@ The CI pipeline performs the following steps:
 Dependency installation uses:
 
 ```bash
-uv sync --locked --dev
+uv sync --python 3.14 --locked --dev
 ```
 
 Test execution uses:
@@ -321,15 +348,15 @@ The deployment job:
 
 The deployment uses:
 
-- `actions/configure-pages`
-- `actions/upload-pages-artifact`
-- `actions/deploy-pages`
+- `actions/configure-pages@v5`
+- `actions/upload-pages-artifact@v4`
+- `actions/deploy-pages@v4`
 
 This provides a browser-accessible test report instead of requiring team members to download the HTML artifact manually.
 
 **Deployment condition:** A successful test run following a push to `main`.
 
-The Pages deployment is configured; the live report URL should be added here after the first successful deployment.
+---
 
 ## Setup Instructions
 
@@ -376,21 +403,23 @@ source .venv/bin/activate
 Install dependencies declared in `pyproject.toml` and synchronized with `uv.lock`:
 
 ```bash
-uv sync
-```
-
-For a locked installation that does not modify the lockfile:
-
-```bash
 uv sync --locked --dev
 ```
 
-If dependencies are not already declared, add the required packages:
+If additional dependencies are required in the future, add them through uv:
 
 ```bash
 uv add fastapi httpx pytest email-validator
 uv add --dev pytest-repeat pytest-html
 ```
+
+### Verify the lockfile
+
+```bash
+uv lock --check
+```
+
+---
 
 ## Running the Application
 
@@ -411,6 +440,8 @@ FastAPI interactive API documentation:
 ```text
 http://127.0.0.1:8000/docs
 ```
+
+---
 
 ## Running Tests
 
@@ -484,6 +515,8 @@ Select tests by name:
 uv run pytest -v -k "test_create_user"
 ```
 
+---
+
 ## Current API Endpoints
 
 | Method | Endpoint | Expected behaviour |
@@ -493,6 +526,8 @@ uv run pytest -v -k "test_create_user"
 | POST | `/users` | Returns HTTP 422 if request validation fails |
 | GET | `/users/{user_id}` | Returns user details with HTTP 200 |
 | GET | `/users/{user_id}` | Returns HTTP 404 if the user does not exist |
+
+---
 
 ## Learning Concepts Covered
 
@@ -556,6 +591,8 @@ uv run pytest -v -k "test_create_user"
 - HTML report artifacts.
 - GitHub Pages deployment configuration.
 
+---
+
 ## Upcoming Improvements
 
 ### API Testing and Framework Improvements
@@ -590,6 +627,8 @@ Progressively evolve the project into an **AI Agent Reliability Testing Platform
 - Agent execution reliability.
 - Tool-calling accuracy.
 - Agent security and failure recovery.
+
+---
 
 ## Project Goal
 
