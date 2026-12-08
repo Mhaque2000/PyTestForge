@@ -38,3 +38,8 @@ markers = [
     "integration: tests involving multiple application components",
     "slow: tests that take longer to execute"
 ]
+
+[dependency-groups]
+dev = [
+    "pytest-html>=4.2.0",
+]

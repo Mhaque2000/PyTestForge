@@ -1,4 +1,3 @@
-
 # Python API Automation & Reliability Testing Framework
 
 A hands-on Python project focused on API automation, backend testing, database validation, and test reliability using **FastAPI, pytest, HTTPX, SQLite, Pydantic, and uv**.
@@ -31,15 +30,16 @@ fastapi-sqlite-integration-testing/
 │       │   ├── __init__.py
 │       │   └── main.py
 │       │
-│       ├── test/
-│       │   ├── __init__.py
-│       │   ├── conftest.py
-│       │   ├── test_users.py
-│       │   │
-│       │   └── test_data/
-│       │       ├── __init__.py
-│       │       └── user_payloads.py
+│       └── test/
+│           ├── __init__.py
+│           ├── conftest.py
+│           ├── test_users.py
+│           │
+│           └── test_data/
+│               ├── __init__.py
+│               └── user_payloads.py
 │
+├── .gitignore
 ├── pyproject.toml
 ├── uv.lock
 └── README.md
@@ -188,6 +188,38 @@ Explored mock scenarios for:
 
 This is a separate learning exercise and is not currently part of the FastAPI TestClient integration suite.
 
+### 11. Pytest Markers and Test Selection
+
+Implemented custom pytest markers to categorize tests and control test execution.
+
+Markers currently used:
+
+- `smoke`: Critical application functionality.
+- `regression`: Tests that verify existing functionality.
+- `integration`: Tests involving multiple application components.
+- `slow`: Registered for future use.
+
+Configured custom markers in `pyproject.toml` to avoid unknown-marker warnings.
+
+Used pytest selection options:
+
+- `-m` to select tests by marker.
+- `-k` to select tests by matching test names or expressions.
+
+Verified marker-based execution:
+
+```bash
+pytest -v -m smoke
+pytest -v -m "smoke or regression"
+pytest -v -m integration
+```
+
+Also verified complete test execution using:
+
+```bash
+pytest -v
+```
+
 ## Setup Instructions
 
 ### Prerequisites
@@ -291,6 +323,38 @@ uv run pytest --count=5 -v
 
 The repeat command requires the `pytest-repeat` package.
 
+### Running Tests by Marker
+
+Run smoke tests:
+
+```bash
+uv run pytest -v -m smoke
+```
+
+Run smoke and regression tests:
+
+```bash
+uv run pytest -v -m "smoke or regression"
+```
+
+Run integration tests:
+
+```bash
+uv run pytest -v -m integration
+```
+
+Exclude slow tests:
+
+```bash
+uv run pytest -v -m "not slow"
+```
+
+Select tests by name:
+
+```bash
+uv run pytest -v -k "test_create_user"
+```
+
 ## Current API Endpoints
 
 | Method | Endpoint | Expected behaviour |
@@ -328,6 +392,8 @@ The repeat command requires the `pytest-repeat` package.
 - Parametrization and readable test IDs.
 - Exception testing using `pytest.raises()`.
 - Test isolation and repeat execution.
+- Custom markers.
+- Test selection using `-m` and `-k`.
 
 ### SQL and Database Testing
 
@@ -356,7 +422,8 @@ The repeat command requires the `pytest-repeat` package.
 - Authentication and authorization testing.
 - More comprehensive API boundary-value testing.
 - API contract and schema testing.
-- Improved test reporting and logging.
+- HTML test reporting.
+- Improved test logging.
 - Better test data management.
 - Database migration strategy.
 - Test coverage and reliability improvements.
@@ -397,4 +464,6 @@ Development will focus on understanding the implementation, writing meaningful t
 
 **Status:** Active learning and development in progress.
 
-**Current milestone:** FastAPI application, SQLite integration, pytest database isolation, Pydantic validation, duplicate-email handling, and field-specific API validation testing.
+**Current milestone:** FastAPI application, SQLite integration, pytest database isolation, Pydantic validation, duplicate-email handling, parametrized validation testing, and pytest marker-based test selection.
+
+**Latest test result:** 28 passed, 1 warning.
