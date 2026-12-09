@@ -30,8 +30,52 @@ jobs:
       - name: Install dependencies
         run: uv sync --python 3.14 --locked --dev
 
+      # Verify that the GitHub runner can access Docker.
+      - name: Check Docker
+        run: |
+          docker --version
+          docker info
+          docker ps
+
+      # Build the application image.
+      - name: Build Docker image
+        run: docker build -t pytestforge:ci .
+
+      # Start the FastAPI container.
+      - name: Start API container
+        run: |
+          docker run -d \
+            --name pytestforge-api-ci \
+            -p 8000:8000 \
+            -e DB_PATH=/app/data/user.db \
+            pytestforge:ci
+
+      # Wait until the API is ready.
+      - name: Wait for API readiness
+        run: |
+          for i in {1..30}; do
+            if curl --fail http://localhost:8000/openapi.json; then
+              echo "API is ready!"
+              exit 0
+            fi
+            echo "Waiting for API..."
+            sleep 2
+          done
+
+          echo "API failed to start. Container logs:"
+          docker logs pytestforge-api-ci
+          exit 1
+
+      # Run unit, API and Docker integration tests.
       - name: Run tests
         run: uv run --locked pytest -v --html=reports/report.html --self-contained-html
+
+      # Always clean up the container.
+      - name: Stop and remove API container
+        if: always()
+        run: |
+          docker logs pytestforge-api-ci || true
+          docker rm -f pytestforge-api-ci || true
 
       - name: Upload pytest HTML report
         if: always()
