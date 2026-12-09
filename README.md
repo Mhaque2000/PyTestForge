@@ -1,10 +1,10 @@
 # PyTestForge — Python API Automation & Reliability Testing Framework
 
-A hands-on Python project focused on API automation, backend testing, database validation, and test reliability using **FastAPI, pytest, HTTPX, SQLite, Pydantic, and uv**.
+A hands-on Python project focused on API automation, backend testing, database validation, test reliability, and containerization using **Python, FastAPI, pytest, HTTPX, SQLite, Pydantic, uv, Uvicorn, and Docker**.
 
 This project is being developed incrementally to build practical Software Development Engineer in Test (SDET) skills and eventually evolve into an **AI Agent Reliability Testing Platform**.
 
-The project emphasizes practical test engineering: writing meaningful automated tests, validating backend behaviour, maintaining test isolation, and integrating automated test execution into a CI/CD pipeline.
+The project emphasizes practical test engineering: writing meaningful automated tests, validating backend behaviour, maintaining test isolation, containerizing applications, and integrating automated test execution into a CI/CD pipeline.
 
 ---
 
@@ -24,7 +24,7 @@ The standalone HTML report provides:
 
 GitHub Actions also uploads the HTML report as a workflow artifact, with a retention period of 14 days.
 
-> **Deployment status:** GitHub Pages deployment is configured. The live report becomes available after the first successful deployment to `main`.
+> **Deployment status:** GitHub Pages deployment is configured. The live report becomes available after a successful deployment to `main`.
 
 ---
 
@@ -35,6 +35,7 @@ GitHub Actions also uploads the HTML report as a workflow artifact, with a reten
 | Python | Primary programming language |
 | uv | Python package and environment management |
 | FastAPI | Backend API development |
+| Uvicorn | ASGI server for running FastAPI |
 | pytest | Test automation framework |
 | HTTPX | HTTP client and request handling |
 | FastAPI TestClient | Testing FastAPI endpoints |
@@ -45,6 +46,7 @@ GitHub Actions also uploads the HTML report as a workflow artifact, with a reten
 | Git and GitHub | Version control and collaboration |
 | GitHub Actions | Continuous integration and automated test execution |
 | GitHub Pages | Hosting HTML test reports |
+| Docker | Application containerization |
 
 ---
 
@@ -74,7 +76,9 @@ PyTestForge/
 │               ├── __init__.py
 │               └── user_payloads.py
 │
+├── .dockerignore
 ├── .gitignore
+├── Dockerfile
 ├── pyproject.toml
 ├── uv.lock
 └── README.md
@@ -356,6 +360,99 @@ This provides a browser-accessible test report instead of requiring team members
 
 **Deployment condition:** A successful test run following a push to `main`.
 
+### 16. Docker Application Containerization
+
+Introduced Docker to package and run the FastAPI application in an isolated container environment.
+
+Implemented:
+
+- Installed and configured Docker Desktop with the WSL 2 backend on Windows.
+- Verified the Docker installation using the `hello-world` image.
+- Created a `Dockerfile` using the official `python:3.14-slim` base image.
+- Installed uv inside the image.
+- Copied project dependency configuration and application source code.
+- Installed locked production dependencies using `uv sync --locked --no-dev`.
+- Configured the application working directory.
+- Exposed port 8000.
+- Configured Uvicorn to bind to `0.0.0.0` inside the container.
+- Built the application image as `pytestforge`.
+- Started the application using a Docker container.
+- Accessed FastAPI Swagger documentation through the mapped host port.
+
+**Docker image build:**
+
+```bash
+docker build -t pytestforge .
+```
+
+**Start the container:**
+
+```bash
+docker run -d --name pytestforge-api -p 8000:8000 pytestforge
+```
+
+**Check running containers:**
+
+```bash
+docker ps
+```
+
+**View application logs:**
+
+```bash
+docker logs --tail 100 pytestforge-api
+```
+
+**Stop the container:**
+
+```bash
+docker stop pytestforge-api
+```
+
+**Remove the container:**
+
+```bash
+docker rm pytestforge-api
+```
+
+The application is accessible through:
+
+```text
+http://localhost:8000
+```
+
+Swagger documentation:
+
+```text
+http://localhost:8000/docs
+```
+
+### 17. Docker Configuration and Application Startup
+
+Created a `.dockerignore` file to exclude unnecessary files from the Docker build context.
+
+Excluded items include:
+
+- `.venv/`
+- `.git/`
+- `.github/`
+- Python cache files.
+- Test reports.
+- Local environment files.
+- Local SQLite database files.
+
+Configured FastAPI application initialization using its lifespan mechanism.
+
+Implemented database table creation during application startup using:
+
+- `asynccontextmanager`
+- FastAPI lifespan
+- The existing `create_table()` function
+
+This ensures the application initializes its database schema when running independently of pytest.
+
+This also addresses an important difference between test environments and actual application execution: pytest fixtures initialize test databases, but Docker containers do not execute pytest fixtures when starting the application.
+
 ---
 
 ## Setup Instructions
@@ -364,6 +461,7 @@ This provides a browser-accessible test report instead of requiring team members
 
 - Python 3.14 or a compatible project-supported Python version.
 - uv installed.
+- Docker Desktop (required only for Docker execution).
 
 Install uv if required:
 
@@ -409,7 +507,7 @@ uv sync --locked --dev
 If additional dependencies are required in the future, add them through uv:
 
 ```bash
-uv add fastapi httpx pytest email-validator
+uv add fastapi httpx pytest email-validator uvicorn
 uv add --dev pytest-repeat pytest-html
 ```
 
@@ -421,7 +519,7 @@ uv lock --check
 
 ---
 
-## Running the Application
+## Running the Application Locally
 
 Start the FastAPI application using Uvicorn:
 
@@ -440,6 +538,61 @@ FastAPI interactive API documentation:
 ```text
 http://127.0.0.1:8000/docs
 ```
+
+---
+
+## Running the Application with Docker
+
+Make sure Docker Desktop is running before executing Docker commands.
+
+### Build the Docker image
+
+From the project root directory:
+
+```bash
+docker build -t pytestforge .
+```
+
+### Start a container
+
+```bash
+docker run -d --name pytestforge-api -p 8000:8000 pytestforge
+```
+
+### Verify the running container
+
+```bash
+docker ps
+```
+
+### View container logs
+
+```bash
+docker logs pytestforge-api
+```
+
+### Access the application
+
+Application:
+
+```text
+http://localhost:8000
+```
+
+Swagger documentation:
+
+```text
+http://localhost:8000/docs
+```
+
+### Stop and remove the container
+
+```bash
+docker stop pytestforge-api
+docker rm pytestforge-api
+```
+
+**Note:** The current Docker setup stores the SQLite database inside the container filesystem. Persistent database storage using Docker volumes is a planned improvement.
 
 ---
 
@@ -537,6 +690,7 @@ uv run pytest -v -k "test_create_user"
 - Object-oriented programming and inheritance.
 - Exception handling.
 - Function arguments and keyword arguments.
+- Introduction to asynchronous Python and FastAPI lifespan.
 
 ### API Automation
 
@@ -579,6 +733,7 @@ uv run pytest -v -k "test_create_user"
 - Temporary test databases.
 - Dependency overrides.
 - HTTP 409 and HTTP 422 validation testing.
+- Application startup and shutdown using FastAPI lifespan.
 
 ### Git and CI/CD
 
@@ -590,6 +745,17 @@ uv run pytest -v -k "test_create_user"
 - Locked dependency installation with uv.
 - HTML report artifacts.
 - GitHub Pages deployment configuration.
+
+### Docker
+
+- Docker images and containers.
+- Dockerfile instructions.
+- Docker build and run commands.
+- Port mapping.
+- Container logs and lifecycle.
+- Docker build context and `.dockerignore`.
+- Running FastAPI with Uvicorn inside a container.
+- Application database initialization at startup.
 
 ---
 
@@ -607,11 +773,21 @@ uv run pytest -v -k "test_create_user"
 
 ### Engineering and CI/CD
 
-- Docker integration.
-- CI/CD pipeline improvements.
+- Docker volume configuration for persistent SQLite storage.
+- Docker Compose.
+- Container health checks.
 - Environment and configuration management.
 - Improved reporting and test execution evidence.
 - Branch protection and quality gates.
+- Container image security and optimization.
+
+### Async Python and API Testing
+
+- Understand Python coroutines and event loops.
+- Learn `async` and `await`.
+- Async API requests using HTTPX `AsyncClient`.
+- Asynchronous API testing with pytest.
+- Understand synchronous versus asynchronous database operations.
 
 ### AI Reliability Engineering
 
@@ -634,7 +810,7 @@ Progressively evolve the project into an **AI Agent Reliability Testing Platform
 
 The long-term objective is to develop a practical **AI Agent Reliability Testing Platform**.
 
-The project will combine traditional API automation, backend validation, database testing, CI/CD engineering, and AI evaluation techniques.
+The project will combine traditional API automation, backend validation, database testing, CI/CD engineering, containerization, and AI evaluation techniques.
 
 Development will focus on understanding the implementation, writing meaningful tests, improving reliability, and building practical skills relevant to Python SDET and AI Reliability Engineering roles.
 
@@ -642,8 +818,10 @@ Development will focus on understanding the implementation, writing meaningful t
 
 **Status:** Active learning and development in progress.
 
-**Current milestone:** FastAPI application, SQLite integration, pytest database isolation, Pydantic validation, duplicate-email handling, parametrized validation testing, pytest marker-based test selection, HTML reporting, and GitHub Actions CI configuration.
+**Current milestone:** FastAPI application, SQLite integration, pytest database isolation, Pydantic validation, duplicate-email handling, parametrized validation testing, pytest marker-based test selection, HTML reporting, GitHub Actions CI configuration, GitHub Pages deployment configuration, and initial Docker containerization.
 
 **Latest verified local test result:** 28 passed, 1 warning.
+
+**Docker status:** Image built successfully, container started successfully, and FastAPI Swagger documentation accessed through the container.
 
 **CI status:** Both test checks passed on the GitHub pull request. GitHub Pages deployment is configured to run after a successful push to `main`.

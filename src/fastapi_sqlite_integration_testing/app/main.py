@@ -1,5 +1,5 @@
-
 import sqlite3
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Depends
 from pydantic import (
@@ -81,8 +81,6 @@ class UserResponse(BaseModel):
 
 DB_PATH = "user.db"
 
-app = FastAPI()
-
 
 # ==================================================
 # 4. DATABASE CONNECTION
@@ -155,18 +153,34 @@ def create_table():
         connection.close()
 
 
-# Database initialization is intentionally not performed
-# automatically when this module is imported.
-#
-# The application startup or test setup is responsible
-# for creating the required database tables.
-#
-# This allows pytest to initialize an isolated test database
-# without accidentally modifying the production database.
+# ==================================================
+# 7. APPLICATION LIFESPAN
+# ==================================================
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """
+    Initialize the database when the application starts.
+
+    FastAPI executes the code before yield during startup.
+
+    Code after yield executes during application shutdown.
+    """
+
+    # Create the database table before accepting requests.
+    create_table()
+
+    yield
+
+    # Application shutdown logic can be added here later.
+
+
+# Create the FastAPI application with lifespan management.
+app = FastAPI(lifespan=lifespan)
 
 
 # ==================================================
-# 7. CREATE USER API
+# 8. CREATE USER API
 # ==================================================
 
 @app.post(
@@ -222,7 +236,7 @@ def create_user(
 
 
 # ==================================================
-# 8. GET USER API
+# 9. GET USER API
 # ==================================================
 
 @app.get(
