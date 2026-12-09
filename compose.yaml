@@ -1,0 +1,21 @@
+services:
+  api:
+    build: .
+    image: pytestforge
+    container_name: pytestforge-api
+
+    ports:
+      - "8000:8000"
+
+    environment:
+      DB_PATH: /app/data/user.db
+
+    volumes:
+      - pytestforge-data:/app/data
+
+    restart: unless-stopped
+
+volumes:
+  pytestforge-data:
+    external: true
+    name: pytestforge-data

@@ -1,3 +1,4 @@
+import os
 import sqlite3
 from contextlib import asynccontextmanager
 
@@ -29,10 +30,7 @@ class UserCreate(BaseModel):
     )
 
     # Require a non-empty name with a maximum length of 100 characters.
-    name: str = Field(
-        min_length=1,
-        max_length=100
-    )
+    name: str = Field(min_length=1, max_length=100)
 
     # Validate the email address format.
     email: EmailStr
@@ -42,7 +40,6 @@ class UserCreate(BaseModel):
     def validate_name(cls, value):
         """
         Remove leading and trailing whitespace.
-
         Reject names containing only whitespace characters.
         """
         value = value.strip()
@@ -60,9 +57,6 @@ class UserCreate(BaseModel):
 class UserResponse(BaseModel):
     """
     Define the structure of a successful user API response.
-
-    FastAPI validates the returned data against this model.
-    Only the declared response fields are exposed to the client.
     """
 
     id: int
@@ -74,12 +68,15 @@ class UserResponse(BaseModel):
 # 3. APPLICATION CONFIGURATION
 # ==================================================
 
-# Default production database path.
+# Use the DB_PATH environment variable when provided.
+# Otherwise, use user.db for local development and testing.
 #
-# During testing, pytest temporarily replaces DB_PATH
-# with a separate temporary database using monkeypatch.
+# Docker will configure this as:
+# /app/data/user.db
+#
+# pytest can still temporarily override DB_PATH using monkeypatch.
 
-DB_PATH = "user.db"
+DB_PATH = os.getenv("DB_PATH", "user.db")
 
 
 # ==================================================
@@ -90,12 +87,16 @@ def get_connection():
     """
     Create and return a SQLite database connection.
 
-    The connection uses the database currently configured
-    through DB_PATH.
-
     sqlite3.Row allows database columns to be accessed
     using their column names.
     """
+
+    # Ensure the parent directory exists.
+    # This is important when the database is stored in a Docker volume.
+    database_directory = os.path.dirname(DB_PATH)
+
+    if database_directory:
+        os.makedirs(database_directory, exist_ok=True)
 
     connection = sqlite3.connect(DB_PATH)
     connection.row_factory = sqlite3.Row
@@ -111,8 +112,7 @@ def get_db():
     """
     Provide a database connection to FastAPI endpoints.
 
-    The connection is created before the endpoint executes
-    and automatically closed after the request finishes.
+    The connection is automatically closed after the request finishes.
     """
 
     connection = get_connection()
@@ -162,12 +162,10 @@ async def lifespan(app: FastAPI):
     """
     Initialize the database when the application starts.
 
-    FastAPI executes the code before yield during startup.
-
-    Code after yield executes during application shutdown.
+    Code before yield executes during startup.
+    Code after yield executes during shutdown.
     """
 
-    # Create the database table before accepting requests.
     create_table()
 
     yield
@@ -202,33 +200,25 @@ def create_user(
     """
 
     try:
-        # Insert the validated user data into the database.
         cursor = db.execute(
             "INSERT INTO users (name, email) VALUES (?, ?)",
             (user.name, user.email)
         )
 
-        # Commit the transaction to persist the new user.
         db.commit()
 
-        # Retrieve the automatically generated user ID.
         user_id = cursor.lastrowid
 
-        # Fetch the newly created user record.
         result = db.execute(
             "SELECT * FROM users WHERE id = ?",
             (user_id,)
         ).fetchone()
 
-        # Convert the SQLite row into a dictionary.
-        # FastAPI validates it against UserResponse.
         return dict(result)
 
     except sqlite3.IntegrityError as exc:
-        # Handle database constraint violations.
         db.rollback()
 
-        # Convert the database error into an HTTP conflict response.
         raise HTTPException(
             status_code=409,
             detail="Email already exists"
@@ -250,28 +240,58 @@ def get_user(
     """
     Retrieve a user by their unique ID.
 
-    FastAPI validates user_id as an integer before
-    executing this endpoint.
-
     Returns:
         200: User found successfully.
         404: User does not exist.
         422: user_id is not a valid integer.
     """
 
-    # Retrieve the user matching the supplied ID.
     result = db.execute(
         "SELECT * FROM users WHERE id = ?",
         (user_id,)
     ).fetchone()
 
-    # Return HTTP 404 when no matching user exists.
     if result is None:
         raise HTTPException(
             status_code=404,
             detail="User not found"
         )
 
-    # Convert the database row into a dictionary.
-    # FastAPI validates the response using UserResponse.
     return dict(result)
+
+
+# ==================================================
+# 10. DELETE USER API
+# ==================================================
+
+@app.delete(
+    "/users/{user_id}",
+    status_code=204
+)
+def delete_user(
+    user_id: int,
+    db=Depends(get_db)
+):
+    """
+    Delete a user using their unique ID.
+
+    Returns:
+        204: User deleted successfully.
+        404: User does not exist.
+        422: user_id is not a valid integer.
+    """
+
+    cursor = db.execute(
+        "DELETE FROM users WHERE id = ?",
+        (user_id,)
+    )
+
+    db.commit()
+
+    if cursor.rowcount == 0:
+        raise HTTPException(
+            status_code=404,
+            detail="User not found"
+        )
+
+    return None

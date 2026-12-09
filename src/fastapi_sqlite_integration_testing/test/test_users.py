@@ -512,3 +512,29 @@ def test_get_user_with_non_existing_ids(
     response = client.get(f"/users/{user_id}")
     assert response.status_code==expected_status
     assert response.json()["detail"]=="User not found"
+
+def test_delete_user(client):
+    # Create a user
+    payload = {
+        "name": "Delete Tester",
+        "email": "delete.tester@example.com"
+    }
+
+    create_response = client.post("/users", json=payload)
+    assert create_response.status_code == 201
+
+    user_id = create_response.json()["id"]
+
+    # Delete the user
+    delete_response = client.delete(f"/users/{user_id}")
+    assert delete_response.status_code == 204
+
+    # Verify the user no longer exists
+    get_response = client.get(f"/users/{user_id}")
+    assert get_response.status_code == 404
+
+def test_delete_nonexistent_user(client):
+    response = client.delete("/users/999999")
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "User not found"
