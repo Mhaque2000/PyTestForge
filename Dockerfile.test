@@ -10,3 +10,4 @@ COPY src ./src
 RUN uv sync --locked --dev
 
 CMD ["uv", "run", "--no-sync", "pytest", "-v"]
+

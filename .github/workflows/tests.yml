@@ -19,63 +19,32 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install uv
-        uses: astral-sh/setup-uv@v6
-        with:
-          enable-cache: true
-
-      - name: Set up Python
-        run: uv python install 3.14
-
-      - name: Install dependencies
-        run: uv sync --python 3.14 --locked --dev
-
-      # Verify that the GitHub runner can access Docker.
       - name: Check Docker
         run: |
           docker --version
           docker info
-          docker ps
+          docker compose version
 
-      # Build the application image.
-      - name: Build Docker image
-        run: docker build -t pytestforge:ci .
-
-      # Start the FastAPI container.
-      - name: Start API container
+      # Create the external volume required by compose.yaml.
+      - name: Prepare Docker resources
         run: |
-          docker run -d \
-            --name pytestforge-api-ci \
-            -p 8000:8000 \
-            -e DB_PATH=/app/data/user.db \
-            pytestforge:ci
+          docker volume create pytestforge-data
+          mkdir -p reports
 
-      # Wait until the API is ready.
-      - name: Wait for API readiness
+      # Build and run the API and test containers.
+      - name: Build and run tests with Docker Compose
         run: |
-          for i in {1..30}; do
-            if curl --fail http://localhost:8000/openapi.json; then
-              echo "API is ready!"
-              exit 0
-            fi
-            echo "Waiting for API..."
-            sleep 2
-          done
+          docker compose up \
+            --build \
+            --abort-on-container-exit \
+            --exit-code-from tests
 
-          echo "API failed to start. Container logs:"
-          docker logs pytestforge-api-ci
-          exit 1
-
-      # Run unit, API and Docker integration tests.
-      - name: Run tests
-        run: uv run --locked pytest -v --html=reports/report.html --self-contained-html
-
-      # Always clean up the container.
-      - name: Stop and remove API container
+      # Always collect logs and remove containers/networks.
+      - name: Docker Compose cleanup
         if: always()
         run: |
-          docker logs pytestforge-api-ci || true
-          docker rm -f pytestforge-api-ci || true
+          docker compose logs --no-color || true
+          docker compose down --remove-orphans || true
 
       - name: Upload pytest HTML report
         if: always()

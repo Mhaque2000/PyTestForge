@@ -30,6 +30,16 @@ services:
     depends_on:
       api:
         condition: service_healthy
+    volumes:
+      - ./reports:/app/reports
+    command:
+      - uv
+      - run
+      - --no-sync
+      - pytest
+      - -v
+      - --html=reports/report.html
+      - --self-contained-html
 
 volumes:
   pytestforge-data:
