@@ -1,11 +1,10 @@
-
+import os
 import uuid
-import pytest
+
 import httpx
+import pytest
 
-
-# Base URL of the FastAPI application running inside Docker.
-BASE_URL = "http://localhost:8000"
+BASE_URL = os.getenv("API_BASE_URL", "http://localhost:8000")
 
 
 @pytest.fixture
